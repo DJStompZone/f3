@@ -10,17 +10,32 @@ LN = ln
 UNLINK = unlink
 
 ifndef OS
-	OS = $(shell uname -s)
+        OS = $(shell uname -s)
 endif
-ifneq ($(OS), Linux)
-	ARGP = /usr/local
-	ifeq ($(OS), Darwin)
-		ifneq ($(shell command -v brew),)
-			ARGP = $(shell brew --prefix)
-		endif
-	endif
-	CFLAGS += -I$(ARGP)/include
-	LDFLAGS += -L$(ARGP)/lib -largp
+
+WINDOWS_BUILD := 0
+ifneq ($(findstring MINGW,$(OS)),)
+        WINDOWS_BUILD := 1
+endif
+ifneq ($(findstring MSYS,$(OS)),)
+        WINDOWS_BUILD := 1
+endif
+ifeq ($(WINDOWS_BUILD),1)
+        ARGP ?= /mingw64
+else ifneq ($(OS), Linux)
+        ARGP = /usr/local
+        ifeq ($(OS), Darwin)
+                ifneq ($(shell command -v brew),)
+                        ARGP = $(shell brew --prefix)
+                endif
+        endif
+endif
+ifneq ($(ARGP),)
+        CFLAGS += -I$(ARGP)/include
+        LDFLAGS += -L$(ARGP)/lib -largp
+endif
+ifeq ($(WINDOWS_BUILD),1)
+        EXTRA_TARGETS = f3probe f3brew
 endif
 
 all: $(TARGETS)
@@ -55,10 +70,18 @@ f3read: utils.o libflow.o f3read.o
 	$(CC) -o $@ $^ $(LDFLAGS) -lm
 
 f3probe: libutils.o libdevs.o libprobe.o f3probe.o
+ifeq ($(WINDOWS_BUILD),1)
+	$(CC) -o $@ $^ $(LDFLAGS) -lm
+else
 	$(CC) -o $@ $^ $(LDFLAGS) -lm -ludev
+endif
 
 f3brew: libutils.o libdevs.o f3brew.o
+ifeq ($(WINDOWS_BUILD),1)
+	$(CC) -o $@ $^ $(LDFLAGS) -lm
+else
 	$(CC) -o $@ $^ $(LDFLAGS) -lm -ludev
+endif
 
 f3fix: libutils.o f3fix.o
 	$(CC) -o $@ $^ $(LDFLAGS) -lparted

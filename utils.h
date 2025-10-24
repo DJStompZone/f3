@@ -53,6 +53,22 @@ int posix_fadvise(int fd, off_t offset, off_t len, int advice);
 
 #endif	/* Apple Macintosh */
 
+#ifdef _WIN32
+
+#include <unistd.h>     /* For type off_t.      */
+
+#ifndef POSIX_FADV_SEQUENTIAL
+#define POSIX_FADV_SEQUENTIAL   0
+#endif
+#ifndef POSIX_FADV_DONTNEED
+#define POSIX_FADV_DONTNEED     0
+#endif
+
+int fdatasync(int fd);
+int posix_fadvise(int fd, off_t offset, off_t len, int advice);
+
+#endif  /* _WIN32 */
+
 #ifdef __FreeBSD__
 #define fdatasync(fd) fsync(fd)
 #endif

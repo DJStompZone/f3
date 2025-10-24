@@ -8,11 +8,20 @@
 
 #endif	/* Apple Macintosh */
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <io.h>
+#endif
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
 #include <string.h>
 #include <ctype.h>
+#include <limits.h>
 #include <assert.h>
 #include <sys/types.h>
 #include <dirent.h>
@@ -25,6 +34,12 @@
 
 void adjust_dev_path(const char **dev_path)
 {
+#ifdef _WIN32
+	if (chdir(*dev_path)) {
+		err(errno, "Can't change working directory to %s at %s()", *dev_path, __func__);
+	}
+	*dev_path = ".";
+#else
 	if (chdir(*dev_path)) {
 		err(errno, "Can't change working directory to %s at %s()", *dev_path, __func__);
 	}
@@ -35,6 +50,7 @@ void adjust_dev_path(const char **dev_path)
 	} else if (errno != EPERM) {
 		err(errno, "Can't change root directory to %s at %s()", *dev_path, __func__);
 	}
+#endif
 }
 
 const char *adjust_unit(double *ptr_bytes)
@@ -229,6 +245,23 @@ int posix_fadvise(int fd, off_t offset, off_t len, int advice)
 
 #endif	/* Apple Macintosh */
 
+#ifdef _WIN32
+int fdatasync(int fd)
+{
+	return _commit(fd);
+}
+
+int posix_fadvise(int fd, off_t offset, off_t len, int advice)
+{
+	UNUSED(fd);
+	UNUSED(offset);
+	UNUSED(len);
+	UNUSED(advice);
+	return 0;
+}
+
+#endif
+
 #if (__APPLE__ && __MACH__) || defined(__OpenBSD__)
 
 void msleep(double wait_ms)
@@ -236,7 +269,24 @@ void msleep(double wait_ms)
 	assert(!usleep(wait_ms * 1000));
 }
 
-#else	/* Apple Macintosh / OpenBSD */
+#elif defined(_WIN32)
+
+void msleep(double wait_ms)
+{
+	DWORD duration;
+
+	if (wait_ms <= 0) {
+		duration = 0;
+	} else {
+		double capped = wait_ms;
+		if (capped > (double)UINT_MAX)
+			capped = (double)UINT_MAX;
+		duration = (DWORD)(capped + 0.5);
+	}
+	Sleep(duration);
+}
+
+#else   /* Apple Macintosh / OpenBSD / Windows */
 
 #include <time.h> /* For clock_gettime() and clock_nanosleep(). */
 
@@ -265,10 +315,10 @@ void msleep(double wait_ms)
 
 	do {
 		ret = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME,
-			&req, NULL);
+				&req, NULL);
 	} while (ret == EINTR);
 
 	assert(ret == 0);
 }
 
-#endif	/* Apple Macintosh / OpenBSD */
+#endif  /* Apple Macintosh / OpenBSD / Windows */
