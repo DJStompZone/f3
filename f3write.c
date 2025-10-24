@@ -10,7 +10,14 @@
 #include <limits.h>
 #include <sys/stat.h>
 #include <fcntl.h>
+#ifndef _WIN32
 #include <sys/statvfs.h>
+#else
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 #include <sys/time.h>
 #include <errno.h>
 #include <unistd.h>
@@ -246,9 +253,19 @@ static int create_and_fill_file(const char *path, long number, size_t size,
 
 static inline uint64_t get_freespace(const char *path)
 {
+#ifdef _WIN32
+	ULARGE_INTEGER available;
+
+	if (!GetDiskFreeSpaceExA(path, &available, NULL, NULL)) {
+		DWORD err = GetLastError();
+		errx(1, "Can't determine free space for %s (error %lu)", path, (unsigned long)err);
+	}
+	return (uint64_t)available.QuadPart;
+#else
 	struct statvfs fs;
 	assert(!statvfs(path, &fs));
 	return (uint64_t)fs.f_frsize * (uint64_t)fs.f_bfree;
+#endif
 }
 
 static inline void pr_freespace(uint64_t fs)

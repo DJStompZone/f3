@@ -10,15 +10,20 @@
 #include <inttypes.h>
 #include <errno.h>
 #include <err.h>
+#ifndef _WIN32
 #include <sys/ioctl.h>
+#endif
 #include <sys/time.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <unistd.h>
+#ifndef _WIN32
 #include <linux/fs.h>
 #include <linux/usbdevice_fs.h>
 #include <libudev.h>
+#endif
+
 
 #include "libutils.h"
 #include "libdevs.h"
@@ -394,6 +399,7 @@ error:
 	return NULL;
 }
 
+#ifndef _WIN32
 struct block_device {
 	/* This must be the first field. See dev_bdev() for details. */
 	struct device dev;
@@ -972,6 +978,23 @@ bdev:
 error:
 	return NULL;
 }
+
+#endif /* !_WIN32 */
+
+#ifdef _WIN32
+struct device *create_block_device(const char *filename, enum reset_type rt)
+{
+	UNUSED(filename);
+	UNUSED(rt);
+	fprintf(stderr, "Block device access is not supported on this platform.\n");
+#ifdef ENOTSUP
+	errno = ENOTSUP;
+#else
+	errno = ENOSYS;
+#endif
+	return NULL;
+}
+#endif
 
 struct perf_device {
 	/* This must be the first field. See dev_pdev() for details. */
